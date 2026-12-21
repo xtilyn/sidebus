@@ -24,11 +24,11 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "^1.2.4",
-    "@modelcontextprotocol/client": "2.4.0",
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
+    "@modelcontextprotocol/client": "2.5.0",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@modelcontextprotocol/server": "2.4.0",
-    "agents": "^0.33.0",
+    "@modelcontextprotocol/server": "2.5.0",
+    "agents": "^0.37.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
