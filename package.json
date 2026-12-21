@@ -1,0 +1,48 @@
+{
+  "name": "sidebus",
+  "version": "0.1.0",
+  "description": "Your own agent bus on your Cloudflare account: hand work between Claude Code sessions and wake the one that should pick it up.",
+  "repository": { "type": "git", "url": "git+https://github.com/xtilyn/sidebus.git" },
+  "homepage": "https://github.com/xtilyn/sidebus#readme",
+  "bugs": { "url": "https://github.com/xtilyn/sidebus/issues" },
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "check": "tsc --noEmit && tsc --noEmit -p web",
+    "build:web": "esbuild web/src/app.ts web/src/theme.ts --bundle --format=iife --target=es2022 --outdir=web/public/js",
+    "test": "vitest run",
+    "test:plugin": "node --test test/plugin/hook.mjs",
+    "test:setup": "node --test test/setup.mjs",
+    "setup": "node scripts/setup.mjs",
+    "usage": "node scripts/usage.mjs",
+    "production-config": "node scripts/production-config.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.2.4",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "^0.33.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.5.1",
+    "@cloudflare/workers-types": "^5.20261104.1",
+    "@types/node": "^22.20.5",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.157.0"
+  },
+  "overrides": {
+    "esbuild": "$esbuild",
+    "vite": "^8.3.7",
+    "cross-spawn": "^7.1.1"
+  }
+}

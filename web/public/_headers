@@ -1,0 +1,8 @@
+# Sent with every static file. The page may load only this site's own files, and the browser refuses
+# any script that builds HTML from text. The form goes to GitHub, which is why form-action names it.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self' https://github.com; frame-ancestors 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Referrer-Policy: same-origin
+  X-Content-Type-Options: nosniff

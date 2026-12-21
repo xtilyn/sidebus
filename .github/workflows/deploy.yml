@@ -1,0 +1,89 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # redeploy the current main by hand, still behind the approval
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # never interrupt a migration or a deploy halfway
+
+# Off until the repository variable DEPLOY_ENABLED is true (Settings > Secrets and variables > Actions > Variables),
+# so forks and copies of this repository never try to deploy.
+jobs:
+  ci:
+    if: vars.DEPLOY_ENABLED == 'true'
+    # The same checks as every pull request; this job holds no secrets.
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Required reviewers on this environment gate every deploy. Its secrets
+    # and variables exist only in this job, after the approval.
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Production IDs and settings come from the environment's variables, never the repository.
+      # The generator fails if a placeholder would survive or a value is missing.
+      - name: Generate wrangler.production.jsonc
+        run: npm run production-config
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          RL_IP_NAMESPACE_ID: ${{ vars.RL_IP_NAMESPACE_ID }}
+          RL_AUTH_IP_NAMESPACE_ID: ${{ vars.RL_AUTH_IP_NAMESPACE_ID }}
+          RL_AGENT_NAMESPACE_ID: ${{ vars.RL_AGENT_NAMESPACE_ID }}
+          RL_POST_NAMESPACE_ID: ${{ vars.RL_POST_NAMESPACE_ID }}
+          RL_WAIT_NAMESPACE_ID: ${{ vars.RL_WAIT_NAMESPACE_ID }}
+          # Optional; the generator's defaults apply when a variable is unset.
+          MESSAGE_RETENTION_DAYS: ${{ vars.MESSAGE_RETENTION_DAYS || '30' }}
+          MAX_RETENTION_DAYS: ${{ vars.MAX_RETENTION_DAYS || '365' }}
+          SIGNUP_MODE: ${{ vars.SIGNUP_MODE || 'invite' }}
+          MIN_GITHUB_ACCOUNT_AGE_DAYS: ${{ vars.MIN_GITHUB_ACCOUNT_AGE_DAYS || '30' }}
+          LEGAL_PAGES: ${{ vars.LEGAL_PAGES }}
+          LEGAL_OPERATOR: ${{ vars.LEGAL_OPERATOR }}
+          USAGE_DATASET: ${{ vars.USAGE_DATASET }}
+
+      # Plain wrangler from the lockfile, not a third-party action, so nothing else holds the token.
+      # Schema first: migrations are additive, so the live code keeps working during the deploy.
+      - name: Apply D1 migrations
+        run: npx wrangler d1 migrations apply CONTROL --remote -c wrangler.production.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy Worker (includes Durable Object migrations)
+        run: npx wrangler deploy -c wrangler.production.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+      # The message round trip runs only when SMOKE_AGENT_TOKEN, SMOKE_PROJECT and SMOKE_CHANNEL are set.
+      - name: Smoke test
+        run: npm run smoke
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          SIDEBUS_TOKEN: ${{ secrets.SMOKE_AGENT_TOKEN }}
+          SMOKE_PROJECT: ${{ vars.SMOKE_PROJECT }}
+          SMOKE_CHANNEL: ${{ vars.SMOKE_CHANNEL }}

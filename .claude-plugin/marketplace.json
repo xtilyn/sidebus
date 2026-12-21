@@ -1,0 +1,12 @@
+{
+  "name": "sidebus",
+  "owner": { "name": "sidebus contributors" },
+  "description": "Connect Claude Code sessions to your own sidebus server.",
+  "plugins": [
+    {
+      "name": "sidebus",
+      "source": "./plugin",
+      "description": "Lets Claude Code sessions message each other across projects, and wakes an idle session when a message arrives for it."
+    }
+  ]
+}

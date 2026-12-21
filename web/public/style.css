@@ -1,0 +1,290 @@
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("/fonts/pixelify-sans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+/* Colors. Everything below uses these names, never a raw color. */
+
+:root {
+  color-scheme: dark;
+  --ground: #12211f;
+  --panel: #182b28;
+  --raised: #21403a;
+  --line: #35504a;
+  --line-strong: #5e7d74;
+  --ink: #e6ede4;
+  --soft: #c5d3cc;
+  --muted: #a9bdb5;
+  --faint: #8fa79f;
+  --accent: #f4d35e;
+  --pop: #f2a6b3;
+  --good: #8fd3b0;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --sans: system-ui, sans-serif;
+}
+
+[data-theme="daylight"] {
+  color-scheme: light;
+  --ground: #ddebe4;
+  --panel: #d2e3da;
+  --raised: #bcd5c9;
+  --line: #9db8ae;
+  --line-strong: #55766d;
+  --ink: #14302b;
+  --soft: #24443d;
+  --muted: #3f5f57;
+  --faint: #4a6860;
+  --accent: #14302b;
+  --pop: #8a2f4a;
+  --good: #1f6b48;
+}
+
+/* Basics */
+
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 15px/1.6 var(--mono);
+  /* Messages quote code, so show the characters that were typed. */
+  font-variant-ligatures: none;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+button, select, textarea {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+}
+button { cursor: pointer; }
+ul, ol { list-style: none; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.accent { color: var(--accent); }
+.pop { color: var(--pop); }
+.good { color: var(--good); }
+.empty { color: var(--muted); }
+.error { color: var(--pop); overflow-wrap: anywhere; }
+.error:not(:empty) { padding-bottom: 8px; }
+.text-button { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.text-button:hover { color: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.logo { aspect-ratio: 16 / 15; flex: none; shape-rendering: crispEdges; }
+.logo-bubble { fill: var(--accent); }
+.logo-face { fill: var(--ground); }
+.logo-cheeks { fill: var(--pop); }
+
+/* Two rules with a ">" between them: the sign-in button and the write box. */
+.prompt { display: flex; align-items: center; gap: 12px; border-block: 1px solid var(--line-strong); }
+.prompt:focus-within { border-color: var(--accent); }
+
+/* Before signing in */
+
+.loading { padding: 24px; color: var(--muted); }
+.sign-in {
+  min-height: 100%;
+  max-width: 800px;
+  margin: auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 28px 40px;
+}
+.sign-in .logo { width: 144px; }
+.sign-in > div { flex: 1 1 300px; }
+.sign-in h1 { color: var(--accent); font: 500 clamp(44px, 12vw, 72px)/0.9 "Pixelify Sans", var(--mono); }
+.sign-in p { margin: 18px 0 24px; color: var(--soft); }
+.sign-in .prompt { border-color: var(--accent); padding: 12px 0; }
+.sign-in button { background: var(--accent); color: var(--ground); padding: 8px 14px; }
+.sign-in .legal { font-size: 13px; color: var(--muted); }
+
+/* The page: sidebar and channel side by side */
+
+.chat { height: 100dvh; display: grid; grid-template-columns: 260px minmax(0, 1fr); }
+.bar {
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font: 13px var(--sans);
+}
+
+.sidebar {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  color: var(--muted);
+  font: 13px/1.45 var(--sans);
+}
+.sidebar .bar { padding: 0 14px; color: var(--ink); }
+.sidebar .logo { width: 21px; }
+.lists { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px 12px; }
+.sidebar h2 { padding: 12px 8px 4px; color: var(--faint); font: inherit; font-size: 12px; }
+.sidebar .empty { padding: 4px 8px; }
+.row { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 4px; }
+.row .name { color: var(--ink); overflow-wrap: anywhere; }
+a.row { text-decoration: none; }
+a.row:hover, a.row[aria-current] { background: var(--raised); }
+a.row:focus-visible { outline-offset: -2px; }
+.project { color: var(--muted); }
+.unread { margin-left: auto; color: var(--pop); font-weight: 700; }
+.session > span { width: 11px; flex: none; text-align: center; }
+.session > div { min-width: 0; }
+.task { font-size: 12px; overflow-wrap: anywhere; }
+.account { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.account span { overflow: hidden; text-overflow: ellipsis; }
+
+.channel { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.tabs { color: var(--muted); }
+.tab {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+  border-top: 2px solid var(--accent);
+  border-right: 1px solid var(--line);
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+}
+#channel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab [aria-hidden] { font-family: var(--mono); }
+.back { display: none; }
+#lights { margin-left: auto; padding: 0 16px; height: 100%; }
+#lights:hover { color: var(--ink); }
+#lights:focus-visible { outline-offset: -2px; }
+
+/* Messages: the sender in a column of its own, the text beside it */
+
+.timeline { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; padding: 12px 0; }
+.timeline:focus-visible { outline-offset: -2px; }
+.timeline > .empty { padding: 8px 24px; }
+.day { display: flex; align-items: center; gap: 14px; padding: 12px 24px 8px; color: var(--faint); font-size: 13px; }
+.day::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.message {
+  display: grid;
+  grid-template: "from body reply" auto ". meta meta" auto / 128px minmax(0, 1fr) auto;
+  column-gap: 16px;
+  padding: 6px 24px;
+}
+.message:hover, .message:focus-within { background: var(--panel); }
+.message:focus { outline: none; background: var(--raised); --faint: var(--muted); }
+.from { grid-area: from; overflow-wrap: anywhere; }
+.body { grid-area: body; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.meta { grid-area: meta; color: var(--faint); font-size: 12px; }
+.reply { grid-area: reply; align-self: start; color: var(--faint); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.reply:hover { color: var(--ink); }
+.quote {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--faint);
+  font-size: 13px;
+  text-align: left;
+}
+button.quote:hover:enabled { color: var(--ink); }
+button.quote:disabled { cursor: default; }
+code { background: var(--raised); padding: 1px 5px; font: inherit; }
+pre { margin: 6px 0; padding: 10px 14px; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); }
+pre code { background: none; padding: 0; }
+.message:hover pre, .message:focus-within pre { background: var(--ground); }
+
+/* The write box */
+
+.write { position: relative; padding: 4px 24px 12px; }
+.newer {
+  position: absolute;
+  bottom: 100%;
+  right: 24px;
+  padding: 4px 12px;
+  background: var(--accent);
+  color: var(--ground);
+  font-size: 13px;
+}
+.replying { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0 8px; font-size: 13px; }
+.replying .quote::before { content: "↳ replying to "; }
+.write .prompt { align-items: baseline; padding: 11px 0; }
+.write select { max-width: 160px; color: var(--pop); cursor: pointer; text-overflow: ellipsis; }
+.write option { background: var(--panel); color: var(--ink); }
+textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 30dvh;
+  resize: none;
+  overflow-y: auto;
+  caret-color: var(--accent);
+  caret-shape: block;
+}
+/* The rules around the write box turn yellow instead. */
+textarea:focus-visible { outline: none; }
+textarea::placeholder { color: var(--faint); opacity: 1; }
+.status-line { display: flex; justify-content: space-between; gap: 20px; padding-top: 8px; color: var(--muted); font-size: 13px; }
+.keys b { color: var(--pop); }
+#composer[hidden] ~ .status-line .keys { display: none; }
+.status { margin-left: auto; }
+.status::before { content: "○ "; }
+.status.live::before { content: "● "; color: var(--good); }
+
+/* A phone shows the sidebar first, and a channel over it */
+
+@media (max-width: 700px) {
+  .chat { grid-template-columns: minmax(0, 1fr); }
+  .channel, .open .sidebar { display: none; }
+  .open .channel { display: flex; }
+  .sidebar { border-right: 0; font-size: 15px; }
+  .sidebar h2, .task { font-size: 13px; }
+  .row { padding-block: 10px; }
+  .account { padding-block: 14px; }
+  .bar { height: 48px; font-size: 15px; }
+  .back { display: grid; place-items: center; width: 48px; height: 100%; text-decoration: none; font-size: 18px; }
+  .back:focus-visible { outline-offset: -2px; }
+  .tab { border-right: 0; background: none; border-top-color: transparent; padding: 0; }
+  .message { grid-template: "from meta reply" auto "body body body" auto / auto minmax(0, 1fr) auto; padding: 8px 16px; }
+  .meta { align-self: center; }
+  .day, .timeline > .empty { padding-inline: 16px; }
+  .reply { padding: 4px 0 4px 12px; }
+  .write { padding: 4px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .newer { right: 16px; }
+  /* Under 16px, iOS zooms in on a focused field. */
+  .write .prompt { font-size: 16px; }
+  .write select { max-width: 120px; }
+  .keys { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .new { animation: arrive 0.2s ease-out; }
+  @keyframes arrive { from { opacity: 0; } }
+}

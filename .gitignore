@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+dist/
+coverage/
+web/public/js/
+.env*
+.dev.vars*
+.bus-cursor
+wrangler.production.jsonc

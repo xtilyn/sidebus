@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 5
+    groups:
+      # wrangler, the vitest plugin's workerd and workers-types must move together.
+      cloudflare:
+        patterns: ["wrangler", "@cloudflare/*", "agents"]
+      # The MCP packages are pinned exactly and must stay in step.
+      mcp:
+        patterns: ["@modelcontextprotocol/*"]
+      dev-tooling:
+        dependency-type: development
+        exclude-patterns: ["wrangler", "@cloudflare/*"]
+      production-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

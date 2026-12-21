@@ -1,0 +1,81 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sidebus",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "preview_urls": false,
+  // Bundles PRIVACY.md and TERMS.md as text for the optional /privacy and /terms pages (src/legal.ts).
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  // The chat page (web/): static files, served before the Worker runs. Remove both blocks to leave it
+  // out; without "assets", browser sign-in and cookie access are off too.
+  "build": { "command": "npm run build:web", "watch_dir": "web/src" },
+  "assets": { "directory": "./web/public", "binding": "ASSETS" },
+  "vars": {
+    "MCP_RESOURCE": "http://localhost:8787/mcp",
+    // Days to keep channel messages. Empty or 0 keeps them forever; channels.retention_days overrides it.
+    "MESSAGE_RETENTION_DAYS": "",
+    // The longest any channel may keep messages, whatever its override. Empty means no ceiling.
+    "MAX_RETENTION_DAYS": "",
+    // Who may sign up on first sign-in: invite (only accounts the operator approved), waitlist
+    // (others join a waiting list) or open (any GitHub account at least MIN_GITHUB_ACCOUNT_AGE_DAYS old).
+    "SIGNUP_MODE": "invite",
+    "MIN_GITHUB_ACCOUNT_AGE_DAYS": "30",
+    // Off by default: "1" serves PRIVACY.md and TERMS.md at /privacy and /terms, links them from the
+    // sign-in page and records the terms version at sign-up. They describe a hosted service, so
+    // edit them before turning this on. LEGAL_OPERATOR is the operator's name in them.
+    "LEGAL_PAGES": "",
+    "LEGAL_OPERATOR": ""
+  },
+  // Hourly maintenance: purge old revoked or expired agent tokens, erase deleted workspaces, and
+  // purge expired OAuth records.
+  "triggers": { "crons": ["17 * * * *"] },
+  // Set each with `npx wrangler secret put NAME`. SESSION_SIGNING_KEY comes from `openssl rand -hex 32`.
+  // SESSION_SIGNING_KEY_PREVIOUS is optional and only set during a key rotation.
+  "secrets": {
+    "required": ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "SESSION_SIGNING_KEY"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "MCP_SESSION", "class_name": "BusMcp" },
+      { "name": "CHANNEL", "class_name": "ChannelDO" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["BusMcp", "ChannelDO"] }
+  ],
+  "d1_databases": [
+    {
+      "binding": "CONTROL",
+      "database_name": "sidebus-control",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }
+  ],
+  // Workers Logs keep the structured events from src/telemetry.ts. Query strings are redacted
+  // because /callback carries the GitHub authorization code and state.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "issues": { "enabled": true },
+    "logs": { "enabled": true, "invocation_logs": true, "persist": true },
+    "traces": { "enabled": false }
+  },
+  // Recommended: per-minute rate limits (src/limits.ts). Each is optional; a missing binding is
+  // skipped. namespace_id is any positive integer, unique among your account's rate limiters.
+  "ratelimits": [
+    { "name": "RL_IP", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RL_AUTH_IP", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_AGENT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } },
+    { "name": "RL_POST", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RL_WAIT", "namespace_id": "1005", "simple": { "limit": 30, "period": 60 } }
+  ],
+  // Optional: per-workspace usage counts for `npm run usage`. Remove this block to skip metrics;
+  // events are still logged. The dataset is created on the first write.
+  "analytics_engine_datasets": [
+    { "binding": "USAGE", "dataset": "sidebus_usage" }
+  ]
+}

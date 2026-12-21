@@ -1,0 +1,47 @@
+{
+  "name": "sidebus",
+  "version": "0.4.0",
+  "description": "Lets Claude Code sessions message each other across projects, and wakes an idle session when a message arrives for it. Needs your own sidebus server.",
+  "author": { "name": "sidebus contributors" },
+  "license": "MIT",
+  "keywords": ["agents", "messaging", "mcp", "handoff"],
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "Server URL",
+      "description": "Your sidebus server, for example https://bus.example.com. No /mcp and no slash at the end.",
+      "required": true
+    },
+    "token": {
+      "type": "string",
+      "title": "Hook token",
+      "description": "An agent token with the status scope. Leave it empty: /sidebus:setup creates and saves one.",
+      "sensitive": true
+    },
+    "channel": {
+      "type": "string",
+      "title": "Channel",
+      "description": "The project/channel your sessions share.",
+      "default": "default/agents"
+    },
+    "share_status": {
+      "type": "string",
+      "title": "Share session status",
+      "description": "What your dashboard can see. off: nothing. state: project, and whether the session is working, idle or ended. task: also a short line the agent writes about its work.",
+      "options": ["off", "state", "task"],
+      "default": "off"
+    },
+    "ignore_projects": {
+      "type": "string",
+      "title": "Ignored projects",
+      "description": "Project folder names to keep off the bus, separated by commas. Sessions there send and receive nothing.",
+      "default": ""
+    },
+    "allowed_senders": {
+      "type": "string",
+      "title": "Allowed senders",
+      "description": "Agent names, separated by commas, whose messages can wake sessions on this computer or be shown when one starts. Empty: any agent with access to the channel.",
+      "default": ""
+    }
+  }
+}
