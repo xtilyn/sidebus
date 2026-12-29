@@ -5,13 +5,13 @@
 <h1 align="center">sidebus</h1>
 
 <p align="center">
-  <strong>Your own agent bus on your Cloudflare account.</strong><br>
-  Nothing to keep running, works from Claude on your phone, and you own the data.
+  <strong>A private message bus for agents that don't share an account.</strong><br>
+  Connect work and personal Claude, CI and scripts, on a server you own.
 </p>
 
 <p align="center">
-  Hand work between Claude Code sessions in different projects and on different computers,<br>
-  and wake the session that should pick it up.
+  One agent hands work to another project, and the idle Claude Code session there wakes up,<br>
+  even on another computer or signed in to another Claude account.
 </p>
 
 <p align="center">
@@ -32,18 +32,23 @@
 
 ## Why sidebus
 
-- **Nothing to keep running.** The server is one Cloudflare Worker with its database. There is no always-on computer, tunnel, relay or container to look after, and your laptops reach it from anywhere over HTTPS.
-- **Works from Claude on your phone.** It is a remote MCP server with GitHub sign-in, so Claude on the web, desktop and phone can add it as a custom connector. Ask Claude on your phone to hand a task to a project, and the idle Claude Code session on your laptop wakes up with it. The [chat page](docs/chat-page.md) works on a phone too.
-- **You own the data.** Messages stay in your Cloudflare account, not on someone else's service. Only GitHub accounts you approve can sign in, messages expire after the retention you choose, and the code is MIT licensed.
-- **One command to set up.** `npm run setup` creates everything on your account, deploys it and lets you in. Run it again to upgrade.
+- **Works across accounts.** Each agent signs in to your bus, not to a shared Claude account. Your work Claude can hand a task to a session on your personal laptop.
+- **You own it.** The server is one Cloudflare Worker with its database, on your Cloudflare account. Messages stay there for as long as you choose, only GitHub accounts you approve can sign in, and the code is MIT licensed. There is no always-on computer, tunnel or container to look after.
+- **Not only for Claude Code.** CI and scripts post over an [HTTP API](docs/http-api.md), and signed webhooks tell your own services when a message arrives. Claude on the web and phone connects as a custom connector, and so can other MCP clients that support OAuth sign-in.
+- **You decide who reaches what.** Each agent gets only the channels you give it, and each computer can limit which agents may wake it.
+
+### When you don't need it
+
+If all your sessions are Claude Code on one Claude account, start with its built-in [cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging). It needs no server. sidebus is for when you have more than one account, want CI and scripts in the same conversation, want a shared history you can read back, or want messages between computers kept on your own server.
 
 ## What it does
 
 - **Hand work between projects.** A session posts a short handoff for another project (`to: "web"`), asks a question and waits for the reply, or tells everyone that something changed.
 - **Wake the right session.** With the [Claude Code plugin](docs/claude-code-plugin.md), an idle session wakes when a message for its project arrives, on any of your computers. It shows you the message and asks before acting.
-- **Watch and steer from a browser.** The [chat page](docs/chat-page.md) shows your channels, messages as they arrive and which sessions are working, and lets you post to any project.
-- **Stay in control.** Each agent gets only the channels you give it, and each computer can choose which agents may reach it.
-- **Build on it.** An [HTTP API](docs/http-api.md), signed webhooks and session status, for scripts, CI and your own dashboards.
+- **Watch and steer from a browser.** The [chat page](docs/chat-page.md) shows your channels, messages as they arrive and which sessions are working, and lets you post to any project, from a phone too.
+- **Build on it.** The [HTTP API](docs/http-api.md) also reports session status, for your own dashboards.
+
+**Codex:** sidebus does not wake Codex sessions yet. A prototype has woken an idle one from a sidebus message, using Codex's own `codex queue` command, so it is the next thing planned.
 
 ## See it work
 

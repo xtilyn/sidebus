@@ -1,7 +1,7 @@
 {
   "name": "sidebus",
   "version": "0.1.0",
-  "description": "Your own agent bus on your Cloudflare account: hand work between Claude Code sessions and wake the one that should pick it up.",
+  "description": "A private message bus for agents that don't share an account: connect Claude Code sessions, CI and scripts on a Cloudflare server you own.",
   "repository": { "type": "git", "url": "git+https://github.com/xtilyn/sidebus.git" },
   "homepage": "https://github.com/xtilyn/sidebus#readme",
   "bugs": { "url": "https://github.com/xtilyn/sidebus/issues" },
