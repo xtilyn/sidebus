@@ -97,6 +97,10 @@ export async function signWebhook(secret: string, timestamp: string, body: strin
 export class ChannelDO extends DurableObject<ChannelEnv> {
   constructor(ctx: DurableObjectState, env: ChannelEnv) {
     super(ctx, env);
+    this.createTables();
+  }
+
+  private createTables() {
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -317,15 +321,28 @@ export class ChannelDO extends DurableObject<ChannelEnv> {
 
   /**
    * Erases everything this channel stores: messages, webhooks with their secrets, queued
-   * deliveries and metadata. Used when its workspace is deleted. Idempotent: if the object is
-   * touched again, the constructor recreates empty tables.
+   * deliveries and metadata. Idempotent: if the object is touched again, the constructor recreates
+   * empty tables.
+   *
+   * Pass reusable when a channel with the same name may be created again, which reaches this same
+   * object. It keeps the tables, because the object may still be in memory and would not run its
+   * constructor, and the newest message id, because readers still hold cursors from before: ids
+   * starting over at 1 would stay below those cursors, so new messages would never be seen.
    */
-  async purge(): Promise<void> {
+  async purge({ reusable = false }: { reusable?: boolean } = {}): Promise<void> {
+    const newest = reusable ? this.newestId() : 0;
     for (const socket of this.ctx.getWebSockets()) {
       if (socket.readyState === WebSocket.OPEN) socket.close(1001, "Channel deleted");
     }
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+    if (!reusable) return;
+    this.createTables();
+    if (newest === 0) return;
+    // AUTOINCREMENT continues after the highest id a table ever had, even once that row is gone.
+    this.ctx.storage.sql.exec("INSERT INTO messages (id, sender, body, createdAt) VALUES (?, '', '', 0)", newest);
+    this.ctx.storage.sql.exec("DELETE FROM messages");
+    this.setMeta("prunedThrough", String(newest));
   }
 
   override async alarm(): Promise<void> {

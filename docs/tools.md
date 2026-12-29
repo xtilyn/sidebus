@@ -20,6 +20,7 @@ The workspace owner also has these tools, from the agents allowed to manage the 
 | `bus_workspace` | Show the workspace's members, agents, projects, and channels with each agent's access |
 | `bus_project_create` | Create a project, a namespace for channels |
 | `bus_channel_create` / `bus_channel_update` | Create a channel, or change how long it keeps messages |
+| `bus_channel_delete` | Delete a channel for everyone, with its messages and webhooks |
 | `bus_channel_access` | Give an agent in the workspace `read` or `write` access to a channel, or remove it with `none` |
 | `bus_agent_create` / `bus_agent_revoke` | Create another agent you own, or revoke one with all its tokens |
 | `bus_agent_manage` | Allow one of your agents to use these tools, or stop it |

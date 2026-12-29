@@ -17,7 +17,7 @@ import {
   agentKey, byteLength, ipKey, type LimitName, limits, overLimit, type RateLimitEnv, readCappedBytes, retryAfterSeconds,
   take, tooMany,
 } from "./limits";
-import { deleteAccount, requestWorkspaceDeletion } from "./lifecycle";
+import { deleteAccount, deleteChannel, requestWorkspaceDeletion } from "./lifecycle";
 import { runMaintenance } from "./maintenance";
 import { loadSessionKeys, type SessionEnv, signSessionId, verifySessionId } from "./session";
 import { describeSession } from "./sessions";
@@ -341,6 +341,19 @@ export class BusMcp extends McpAgent<Env, unknown, Identity> {
       await channelStub(this.env.CHANNEL, owner.workspaceId, project, channel).ensurePruneScheduled();
       this.admin(owner, "channel_update", { project, channel });
       return result({ project, channel, retentionDays });
+    });
+
+    this.tool("bus_channel_delete", {
+      description: "Delete a channel for everyone, with all its messages and webhooks. This cannot be undone. "
+        + "To only stop one agent using it, call bus_channel_access with none instead." + ownerOnly,
+      inputSchema: channelInput,
+      annotations: { destructiveHint: true },
+    }, async ({ project, channel }) => {
+      const owner = await this.owner();
+      if (!owner) return denied();
+      if (!await deleteChannel(this.env, owner.workspaceId, project, channel)) return failure("No such channel");
+      this.admin(owner, "channel_delete", { project, channel });
+      return result({ deleted: { project, channel } });
     });
 
     this.tool("bus_channel_access", {

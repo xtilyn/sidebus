@@ -2,7 +2,8 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { type ChannelDO, channelStub } from "./channel";
 import { recordError, type TelemetryEnv } from "./telemetry";
 
-// Workspace and account deletion. Deleting is two-phase: a request sets workspaces.deleted_at,
+// Channel, workspace and account deletion. A single channel is erased on the spot (deleteChannel).
+// Deleting a workspace or an account is two-phase: a request sets workspaces.deleted_at,
 // which every access check already joins on, so access stops at once. The hourly cron then
 // erases the data in bounded, idempotent steps (runPendingDeletions), so a crash or a subrequest
 // limit part-way through just resumes on the next run.
@@ -13,6 +14,25 @@ export type LifecycleEnv = TelemetryEnv & { CONTROL: D1Database; CHANNEL: Durabl
 // Channel Durable Objects purged per cron run, across all workspaces. Each purge is one
 // subrequest; this stays well under the Free plan's 50 with room for D1 and KV calls.
 export const channelsPerRun = 20;
+
+/**
+ * Deletes one channel now, with its messages and webhooks. False when there is no such channel.
+ * Access goes first, so it stops at once; then the storage; then the row. If the purge fails, the
+ * row stays with no members, and deleting the channel again finishes the job.
+ */
+export async function deleteChannel(
+  env: Pick<LifecycleEnv, "CONTROL" | "CHANNEL">, workspaceId: string, project: string, channel: string,
+): Promise<boolean> {
+  const db = env.CONTROL;
+  const forChannel = (sql: string) =>
+    db.prepare(`${sql} WHERE workspace_id = ? AND project_id = ? AND channel_key = ?`).bind(workspaceId, project, channel);
+  if (!await forChannel("SELECT 1 FROM channels").first()) return false;
+  await forChannel("DELETE FROM channel_memberships").run();
+  await channelStub(env.CHANNEL, workspaceId, project, channel).purge({ reusable: true });
+  // Members again: someone may have been given access during the purge.
+  await db.batch([forChannel("DELETE FROM channel_memberships"), forChannel("DELETE FROM channels")]);
+  return true;
+}
 
 /** Marks a workspace deleted. False when it does not exist or was already deleted. */
 export async function requestWorkspaceDeletion(db: D1Database, workspaceId: string, now = Date.now()): Promise<boolean> {

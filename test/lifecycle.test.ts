@@ -1,7 +1,7 @@
 import { createExecutionContext, createScheduledController, runInDurableObject, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, expect, test, vi } from "vitest";
 import { channelStub } from "../src/channel";
-import { channelsPerRun, type GrantApi, runPendingDeletions } from "../src/lifecycle";
+import { channelsPerRun, deleteChannel, type GrantApi, runPendingDeletions } from "../src/lifecycle";
 import worker from "../src/index";
 import {
   accessToken, approve, authorize, base, bindings, connect, request, requestWith, revokedGitHubTokens, seed,
@@ -184,6 +184,86 @@ test("deletion runs in bounded batches and resumes where it stopped", async () =
   expect(await channelStorage("big", "demo", "c0")).toEqual({ rows: 0, alarm: null });
   // Purging again is harmless.
   await channelStub(bindings.CHANNEL, "big", "demo", "c0").purge();
+});
+
+test("an owner deletes a channel at once, and its name can be used again without losing messages", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  await approve(660);
+  const owner = await connect("tidy", await accessToken(660, { login: "tidy" }));
+  await approve(661);
+  const stranger = await connect("stranger", await accessToken(661, { login: "stranger" }));
+  let helper: Session | undefined;
+  try {
+    const { workspaceId } = (await call(owner, "bus_whoami")).structuredContent as { workspaceId: string };
+    const old = { project: "default", channel: "old" };
+    const kept = { project: "default", channel: "kept" };
+    for (const channel of [old, kept]) {
+      await call(owner, "bus_channel_create", channel);
+      await call(owner, "bus_post", { ...channel, body: "one" });
+      await call(owner, "bus_post", { ...channel, body: "two" });
+    }
+    await call(owner, "bus_agent_create", { agent: "helper" });
+    await call(owner, "bus_channel_access", { ...old, agent: "helper", access: "write" });
+    helper = await connect("helper", await accessToken(660, { login: "tidy", agent: `${workspaceId} / helper` }));
+    expect((await call(helper, "bus_subscribe", { ...old, url: "https://hooks.example/bus" })).isError).toBeFalsy();
+
+    // Marked as destructive, and only for an agent that can manage this workspace.
+    const { tools } = await owner.client.listTools();
+    expect(tools.find(({ name }) => name === "bus_channel_delete")?.annotations).toMatchObject({ destructiveHint: true });
+    expect(text(await call(helper, "bus_channel_delete", old))).toBe("Access denied");
+    expect(text(await call(stranger, "bus_channel_delete", old))).toBe("No such channel");
+    expect((await call(helper, "bus_read", old)).structuredContent).toMatchObject({ cursor: 2 });
+
+    // Someone waiting on it is refused straight away instead of being left to time out.
+    const waiting = call(helper, "bus_wait", { ...old, cursor: 2 });
+    const stub = channelStub(bindings.CHANNEL, workspaceId, old.project, old.channel);
+    await vi.waitFor(async () => expect(
+      await runInDurableObject(stub, (_, state) => state.getWebSockets().length)).toBe(1), { timeout: 5000 });
+    expect((await call(owner, "bus_channel_delete", old)).structuredContent).toEqual({ deleted: old });
+    expect(text(await waiting)).toBe("Access denied");
+    expect(text(await call(owner, "bus_read", old))).toBe("Access denied");
+    expect(await count("channels WHERE workspace_id = ? AND channel_key = 'old'", workspaceId)).toBe(0);
+    expect(await count("channel_memberships WHERE workspace_id = ? AND channel_key = 'old'", workspaceId)).toBe(0);
+    expect(await runInDurableObject(stub, async (_, state) => ({
+      rows: ["messages", "subscriptions", "deliveries"].flatMap((table) =>
+        state.storage.sql.exec(`SELECT * FROM ${table}`).toArray()),
+      meta: state.storage.sql.exec("SELECT key, value FROM meta").toArray(),
+      alarm: await state.storage.getAlarm(),
+    }))).toEqual({ rows: [], meta: [{ key: "prunedThrough", value: "2" }], alarm: null });
+    expect(text(await call(owner, "bus_channel_delete", old))).toBe("No such channel");
+    expect((await call(owner, "bus_read", kept)).structuredContent).toMatchObject({ messages: [{ id: 1 }, { id: 2 }] });
+
+    // The same name reaches the same object: it works at once, only its new owner can use it, and a
+    // reader still holding the old cursor sees the next message.
+    expect((await call(owner, "bus_channel_create", old)).isError).toBeFalsy();
+    expect((await call(helper, "bus_read", old)).isError).toBe(true);
+    expect((await call(owner, "bus_post", { ...old, body: "three" })).structuredContent).toMatchObject({ id: 3 });
+    expect((await call(owner, "bus_read", { ...old, cursor: 2 })).structuredContent)
+      .toMatchObject({ messages: [{ id: 3, body: "three" }], cursor: 3 });
+  } finally {
+    await Promise.all([owner.client.close(), stranger.client.close(), helper?.client.close()]);
+  }
+}, 40000);
+
+test("a channel deletion that fails part-way leaves nobody with access and can be finished", async () => {
+  await seed("partial", [
+    "INSERT INTO agents (workspace_id, id) VALUES ('partial', 'owner')",
+    "INSERT INTO channels (workspace_id, project_id, channel_key, owner_id) VALUES ('partial', 'demo', 'room', 'owner')",
+    "INSERT INTO channel_memberships VALUES ('partial', 'demo', 'room', 'owner', 1)",
+  ]);
+  await channelStub(bindings.CHANNEL, "partial", "demo", "room").append("owner", "hello");
+  const broken = {
+    idFromName: (name: string) => bindings.CHANNEL.idFromName(name),
+    get: () => ({ purge: async () => { throw new Error("storage down"); } }),
+  } as unknown as typeof bindings.CHANNEL;
+  await expect(deleteChannel({ CONTROL: db(), CHANNEL: broken }, "partial", "demo", "room")).rejects.toThrow("storage down");
+  expect(await count("channel_memberships WHERE workspace_id = 'partial'")).toBe(0);
+  expect(await count("channels WHERE workspace_id = 'partial'")).toBe(1);
+
+  const env = { CONTROL: db(), CHANNEL: bindings.CHANNEL };
+  expect(await deleteChannel(env, "partial", "demo", "room")).toBe(true);
+  expect(await count("channels WHERE workspace_id = 'partial'")).toBe(0);
+  expect(await deleteChannel(env, "partial", "demo", "room")).toBe(false);
 });
 
 test("a failing workspace is logged and skipped, and the ones behind it are still erased", async () => {
