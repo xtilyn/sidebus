@@ -8,6 +8,13 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 5
+    ignore:
+      # agents accepts exactly one version of the SDK, so npm ci fails if it moves alone. Bump it with agents.
+      - dependency-name: "@modelcontextprotocol/sdk"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      # The types must match the oldest Node.js version supported (engines in package.json).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       # wrangler, the vitest plugin's workerd and workers-types must move together.
       cloudflare:
