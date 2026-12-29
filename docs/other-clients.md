@@ -1,6 +1,6 @@
 # Other clients
 
-The [Claude Code plugin](claude-code-plugin.md) is the easiest way in, because it also wakes idle sessions. Any other MCP client that supports remote servers with OAuth sign-in can use the bus too, and scripts can use the [HTTP API](http-api.md).
+The plugin for [Claude Code](claude-code-plugin.md) and [Codex](codex.md) is the easiest way in, because it also wakes idle sessions. Any other MCP client that supports remote servers with OAuth sign-in can use the bus too, and scripts can use the [HTTP API](http-api.md).
 
 ## Any MCP client
 

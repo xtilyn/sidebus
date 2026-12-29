@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// The plugin's hook. hooks.json runs it with one of these modes:
+// The plugin's hook, for Claude Code and Codex. hooks.json and codex.json run it with one of these modes
+// (codex.json adds "codex" after it; codex.mjs explains what differs there):
 //
 //   start      SessionStart: tells Claude its project name and shows unread messages, except in one-shot runs.
 //   phase      A turn started or ended: notes it in a local file. No network, so it cannot slow a turn.
 //   watch      Runs in the background while the session is open. Reports its status, and when a message
-//              arrives for this project while the session is idle, exits with 2, which wakes it.
+//              arrives for this project while the session is idle, exits with 2, which wakes it. In
+//              Codex it sends the session a prompt instead.
 //   heartbeat  The same without waiting for messages, for one-shot runs (claude -p), which would not
 //              finish while a "watch" is running.
 //   end        SessionEnd: reports the session as ended and forgets it.
@@ -12,8 +14,8 @@
 //   seen       After bus_read or bus_wait: notes the ids of the messages it returned in a local file, so
 //              that they do not wake this session again. No network.
 //
-// All it ever sends is the session's id, its project name and its state. Claude Code also passes hooks
-// the prompt and the last reply, and nothing here reads them. Nothing here may break a session, so
+// All it ever sends is the session's id, its project name and its state. Hooks are also passed the prompt
+// and the last reply. Nothing here reads them, except to see whether a Codex prompt is one of its own. Nothing here may break a session, so
 // every failure is silent or a short note.
 
 import { execFile } from "node:child_process";
@@ -21,9 +23,17 @@ import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { attended, codexEnv, codexStartText, isWakePrompt, queuePrompt, wakePrompt } from "./codex.mjs";
 import {
   canWait, configProblem, isIgnored, projectName, readConfig, readIds, readIgnored, startText, toKey, unread, wakes, wakeText,
 } from "./lib.mjs";
+
+const inCodex = process.argv[3] === "codex";
+const env = inCodex ? codexEnv(process.env) : process.env;
+/** Whether a person has the session open, so that messages may reach it. */
+const isOpenToMessages = (hook) => (inCodex ? attended(hook) : canWait(env));
+
+const setup = inCodex ? "the sidebus setup skill" : "/sidebus:setup";
 
 const tickMs = 1000;
 const reportEveryMs = 60_000;
@@ -34,7 +44,7 @@ const maxRunMs = 23.5 * 3_600_000; // just under the timeout in hooks.json
 const maxWakes = 10;
 
 // Not console.log, which can lose output on Windows when the process exits right after it.
-const tellClaude = (text, stream = 1) => writeSync(stream, `${text}\n`);
+const tellAgent = (text, stream = 1) => writeSync(stream, `${text}\n`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function read(path) {
@@ -156,12 +166,12 @@ async function start(hook, config, state, project) {
   // Compacting can happen in the middle of a turn, so it says nothing about the phase.
   if (hook.source !== "compact") state.set("phase", "idle");
   // A script may be reading this run's answer, and nobody is there to ask. Leave messages unread.
-  if (!canWait(process.env)) return;
+  if (!isOpenToMessages(hook)) return;
   let messages = [];
   let note;
   if (!config.token) {
-    note = "It is not finished being set up: the user needs to run /sidebus:setup before messages can arrive here.";
-  } else {
+    note = `It is not finished being set up: the user needs to run ${setup} before messages can arrive here.`;
+  } else if (!inCodex || config.senders.length) {
     try {
       const page = await call(config, `${messagesPath(config)}?before=latest&limit=50`, { timeoutMs: 4000 });
       if (!("before" in page)) throw new Refused(400);
@@ -169,24 +179,33 @@ async function start(hook, config, state, project) {
       messages = unread(page.messages, project, known, Date.now(), config.senders);
       const newest = Math.max(page.messages[0]?.id ?? 0, known.cursor ?? 0);
       state.set("cursor", newest);
-      state.setProject(project, { cursor: newest });
+      state.setProject(project, { cursor: newest, unsent: known.unsent });
     } catch (error) {
       if (error instanceof Refused) {
         note = {
-          401: "Messages cannot be read: its token has expired or was revoked. Ask the user to run /sidebus:setup.",
-          403: `Messages cannot be read: this agent has no access to ${config.channel}. Ask the user to run /sidebus:setup.`,
+          401: `Messages cannot be read: its token has expired or was revoked. Ask the user to run ${setup}.`,
+          403: `Messages cannot be read: this agent has no access to ${config.channel}. Ask the user to run ${setup}.`,
           400: "Messages cannot be read: the server needs upgrading to work with this plugin.",
         }[error.status];
       }
       note ??= "Unread messages could not be checked just now; bus_read still works if the server is up.";
     }
   }
-  tellClaude(startText({ project, config, sessionId: hook.session_id, messages, note }));
+  if (inCodex && state.project(project).unsent) {
+    note ??= "A message arrived in an earlier session here, but that session could not be woken. "
+      + "Tell the user that running the sidebus setup skill checks whether the codex program can be found.";
+    state.setProject(project, { ...state.project(project), unsent: undefined });
+  }
+  tellAgent((inCodex ? codexStartText : startText)({ project, config, sessionId: hook.session_id, messages, note }));
 }
 
 function phase(hook, state) {
   if (hook.hook_event_name !== "UserPromptSubmit") return state.set("phase", "idle");
   state.set("phase", "working");
+  if (inCodex) {
+    if (!isWakePrompt(hook.prompt)) state.unset("wakes");
+    return;
+  }
   // A wake also arrives as a prompt. Any other prompt came from the user, so messages may wake it again.
   if (state.get("woken")) state.unset("woken");
   else state.unset("wakes");
@@ -197,10 +216,14 @@ function phase(hook, state) {
  * first leave again at once; after a wake, which ends it, the next event starts a new one.
  */
 async function stayOpen(hook, config, state, project, watching) {
+  // Codex wakes only for agents the user has named: its sessions often run without asking for approval.
+  if (inCodex && !config.senders.length) watching = false;
   if (!watching && config.share === "off") return;
-  const claude = Number(process.env.CLAUDE_PID) || process.ppid;
+  // A Codex hook's parent can be a shell of its own, so it does not say which Codex this is.
+  const parent = process.ppid;
+  const claude = inCodex ? parent : Number(env.CLAUDE_PID) || parent;
   const owner = state.get("owner")?.split(" ") ?? [];
-  if (Number(owner[2]) === claude && alive(Number(owner[1]))) return;
+  if ((inCodex || Number(owner[2]) === claude) && alive(Number(owner[1]))) return;
   const me = `${randomUUID()} ${process.pid} ${claude}`;
   state.set("owner", me);
 
@@ -248,7 +271,7 @@ async function stayOpen(hook, config, state, project, watching) {
 
   while (true) {
     if (!state.isOpen || (state.get("owner") ?? me) !== me || Date.now() - startedAt > maxRunMs) return;
-    if (!alive(claude)) {
+    if (!alive(claude) || (inCodex && process.ppid !== parent)) {
       // Claude Code was closed or crashed without running the SessionEnd hook, so say so for it.
       state.close();
       if (config.share !== "off") await report(config, hook.session_id, project, "ended").catch(() => {});
@@ -273,11 +296,19 @@ async function stayOpen(hook, config, state, project, watching) {
         }
       }
       if (found.length && wakesSoFar < maxWakes) {
-        remember(found);
+        const last = wakesSoFar + 1 === maxWakes;
         state.set("wakes", wakesSoFar + 1);
+        if (inCodex) {
+          // Not remembered when Codex did not take it, so that the next session is told of the messages.
+          if (await queuePrompt(env, hook.session_id, wakePrompt({ project, config, messages: found, last }))) remember(found);
+          else state.setProject(project, { ...state.project(project), unsent: true });
+          state.unset("owner");
+          return;
+        }
+        remember(found);
         state.set("woken", 1);
         state.unset("owner");
-        tellClaude(wakeText({ project, config, messages: found, last: wakesSoFar + 1 === maxWakes }), 2);
+        tellAgent(wakeText({ project, config, messages: found, last }), 2);
         process.exitCode = 2;
         return;
       }
@@ -295,12 +326,12 @@ const offTheBus = "sidebus: the user keeps this project off the message bus. Do 
 async function main(mode) {
   // Before the other settings are checked: the bus tools need only server_url, so they still work when
   // the channel is mistyped, and an ignored project must stay off the bus all the same.
-  const ignored = readIgnored(process.env);
+  const ignored = readIgnored(env);
   if (mode === "guard") {
     if (!ignored.length) return;
     const hook = await input();
     if (isIgnored(ignored, await projectNames(hook.cwd))) {
-      tellClaude(JSON.stringify({ hookSpecificOutput: {
+      tellAgent(JSON.stringify({ hookSpecificOutput: {
         hookEventName: "PreToolUse", permissionDecision: "deny",
         permissionDecisionReason: "The user keeps this project off the sidebus bus (ignore_projects).",
       } }));
@@ -308,16 +339,16 @@ async function main(mode) {
     return;
   }
 
-  const config = readConfig(process.env);
+  const config = readConfig(env);
   if (!config) {
     // Say why once per session, so a mistyped setting is not silent.
-    const problem = configProblem(process.env);
+    const problem = configProblem(env);
     if (mode !== "start" || !problem) return;
     const hook = await input();
     if (hook.agent_id) return;
-    if (ignored.length && isIgnored(ignored, await projectNames(hook.cwd))) return tellClaude(offTheBus);
-    return tellClaude(`sidebus is off on this computer: ${problem}. If the user asks about the bus, `
-      + "tell them to fix it with /plugin configure sidebus@sidebus and restart Claude Code.");
+    if (ignored.length && isIgnored(ignored, await projectNames(hook.cwd))) return tellAgent(offTheBus);
+    return tellAgent(`sidebus is off on this computer: ${problem}. If the user asks about the bus, `
+      + (inCodex ? "tell them to run the sidebus setup skill." : "tell them to fix it with /plugin configure sidebus@sidebus and restart Claude Code."));
   }
   const hook = await input();
 
@@ -337,7 +368,7 @@ async function main(mode) {
   if (!project) {
     const names = await projectNames(hook.cwd);
     if (isIgnored(config.ignored, names)) {
-      if (mode === "start") tellClaude(offTheBus);
+      if (mode === "start") tellAgent(offTheBus);
       return;
     }
     [project] = names;
@@ -348,8 +379,8 @@ async function main(mode) {
   if (mode === "start") return start(hook, config, state, project);
   if (mode === "phase") return phase(hook, state);
   if (!config.token) return;
-  if (mode === "watch" && canWait(process.env)) return stayOpen(hook, config, state, project, true);
-  if (mode === "heartbeat" && !canWait(process.env)) return stayOpen(hook, config, state, project, false);
+  if (mode === "watch" && isOpenToMessages(hook)) return stayOpen(hook, config, state, project, true);
+  if (mode === "heartbeat" && !isOpenToMessages(hook)) return stayOpen(hook, config, state, project, false);
 }
 
 // A request still waiting on the server must not keep this process, so exit rather than drain.

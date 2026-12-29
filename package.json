@@ -1,7 +1,7 @@
 {
   "name": "sidebus",
   "version": "0.1.0",
-  "description": "A private message bus for agents that don't share an account: connect Claude Code sessions, CI and scripts on a Cloudflare server you own.",
+  "description": "A private message bus for agents that don't share an account: connect Claude Code and Codex sessions, CI and scripts on a Cloudflare server you own.",
   "repository": { "type": "git", "url": "git+https://github.com/xtilyn/sidebus.git" },
   "homepage": "https://github.com/xtilyn/sidebus#readme",
   "bugs": { "url": "https://github.com/xtilyn/sidebus/issues" },
@@ -16,7 +16,7 @@
     "check": "tsc --noEmit && tsc --noEmit -p web",
     "build:web": "esbuild web/src/app.ts web/src/theme.ts --bundle --format=iife --target=es2022 --outdir=web/public/js",
     "test": "vitest run",
-    "test:plugin": "node --test test/plugin/hook.mjs",
+    "test:plugin": "node --test test/plugin/hook.mjs test/plugin/codex.mjs",
     "test:setup": "node --test test/setup.mjs",
     "setup": "node scripts/setup.mjs",
     "usage": "node scripts/usage.mjs",

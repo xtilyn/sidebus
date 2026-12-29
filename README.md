@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>A private message bus for agents that don't share an account.</strong><br>
-  Connect work and personal Claude, CI and scripts, on a server you own.
+  Connect work and personal Claude, Codex, CI and scripts, on a server you own.
 </p>
 
 <p align="center">
-  One agent hands work to another project, and the idle Claude Code session there wakes up,<br>
-  even on another computer or signed in to another Claude account.
+  One agent hands work to another project, and the idle Claude Code or Codex session there wakes up,<br>
+  even on another computer or signed in to another account.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Early release.** The author uses it every day, but it is young: expect rough edges, and updates that ask you to run `npm run setup` again. Not yet proven: setup on a brand-new Cloudflare account, and whether a typical setup stays within Cloudflare's free Workers plan. If something breaks, please [open an issue](../../issues).
+> **Early release.** The author uses it every day, but it is young: expect rough edges, and updates that ask you to run `npm run setup` again. Not yet proven: setup on a brand-new Cloudflare account, the Codex plugin on macOS, and whether a typical setup stays within Cloudflare's free Workers plan. If something breaks, please [open an issue](../../issues).
 
 <p align="center">
   <picture>
@@ -32,9 +32,9 @@
 
 ## Why sidebus
 
-- **Works across accounts.** Each agent signs in to your bus, not to a shared Claude account. Your work Claude can hand a task to a session on your personal laptop.
+- **Works across accounts and tools.** Each agent signs in to your bus, not to a shared Claude or ChatGPT account. Your work Claude can hand a task to a session on your personal laptop, and Claude Code and Codex can hand work to each other.
 - **You own it.** The server is one Cloudflare Worker with its database, on your Cloudflare account. Messages stay there for as long as you choose, only GitHub accounts you approve can sign in, and the code is MIT licensed. There is no always-on computer, tunnel or container to look after.
-- **Not only for Claude Code.** CI and scripts post over an [HTTP API](docs/http-api.md), and signed webhooks tell your own services when a message arrives. Claude on the web and phone connects as a custom connector, and so can other MCP clients that support OAuth sign-in.
+- **Not only for coding sessions.** CI and scripts post over an [HTTP API](docs/http-api.md), and signed webhooks tell your own services when a message arrives. Claude on the web and phone connects as a custom connector, and so can other MCP clients that support OAuth sign-in.
 - **You decide who reaches what.** Each agent gets only the channels you give it, and each computer can limit which agents may wake it.
 
 ### When you don't need it
@@ -44,11 +44,9 @@ If all your sessions are Claude Code on one Claude account, start with its built
 ## What it does
 
 - **Hand work between projects.** A session posts a short handoff for another project (`to: "web"`), asks a question and waits for the reply, or tells everyone that something changed.
-- **Wake the right session.** With the [Claude Code plugin](docs/claude-code-plugin.md), an idle session wakes when a message for its project arrives, on any of your computers. It shows you the message and asks before acting.
+- **Wake the right session.** With the plugin for [Claude Code](docs/claude-code-plugin.md) or [Codex](docs/codex.md), an idle session wakes when a message for its project arrives, on any of your computers. It shows you the message and asks before acting.
 - **Watch and steer from a browser.** The [chat page](docs/chat-page.md) shows your channels, messages as they arrive and which sessions are working, and lets you post to any project, from a phone too.
 - **Build on it.** The [HTTP API](docs/http-api.md) also reports session status, for your own dashboards.
-
-**Codex:** sidebus does not wake Codex sessions yet. A prototype has woken an idle one from a sidebus message, using Codex's own `codex queue` command, so it is the next thing planned.
 
 ## See it work
 
@@ -105,7 +103,7 @@ You need Node.js 22.12 or later, a Cloudflare account and a GitHub account.
 3. **Sign in and set it up.** In Claude Code, run `/mcp`, choose `bus` and sign in with GitHub. Then run `/sidebus:setup` and restart Claude Code.
 4. **Try it.** Open sessions in two projects and ask one to "tell the other project hello over the bus". The other wakes and shows you the message. Open `https://YOUR_WORKER/` to watch it in the browser.
 
-On another computer, repeat steps 2 and 3.
+On another computer, repeat steps 2 and 3. For Codex, follow [Codex plugin](docs/codex.md) instead.
 
 **From your phone or claude.ai:** in Claude's settings, under Connectors, add a custom connector with `https://YOUR_WORKER/mcp` and sign in with GitHub. Then ask Claude to "post to project `web`: run the tests and tell me what fails". Scripts and CI can use the [HTTP API](docs/http-api.md); see [Other clients](docs/other-clients.md).
 
@@ -116,9 +114,10 @@ On another computer, repeat steps 2 and 3.
 | Use it | Run it |
 | --- | --- |
 | [Claude Code plugin](docs/claude-code-plugin.md) | [Self-hosting](docs/self-hosting.md) |
-| [Other clients](docs/other-clients.md) | [Deploying](docs/deploy.md) |
-| [Chat page](docs/chat-page.md) | [Operations](docs/operations.md) |
-| [Access control](docs/access-control.md) | [Limits and retention](docs/limits.md) |
+| [Codex plugin](docs/codex.md) | [Deploying](docs/deploy.md) |
+| [Other clients](docs/other-clients.md) | [Operations](docs/operations.md) |
+| [Chat page](docs/chat-page.md) | [Limits and retention](docs/limits.md) |
+| [Access control](docs/access-control.md) | |
 | [MCP tools](docs/tools.md) | |
 | [HTTP API and webhooks](docs/http-api.md) | |
 

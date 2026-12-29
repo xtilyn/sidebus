@@ -109,11 +109,13 @@ export const wakes = (message, project, senders = []) =>
 /**
  * The ids of the messages a bus_read or bus_wait on the shared channel just gave this session. Claude
  * Code passes a tool's result as JSON text; one it cut short is not valid JSON, so nothing counts as read.
+ * Codex passes the whole result, with the same page in `structuredContent`.
  */
 export function readIds({ tool_input: input, tool_response: response }, channel) {
   if (`${input?.project}/${input?.channel}` !== channel) return [];
   try {
-    return JSON.parse(response).messages.map(({ id }) => id).filter(Number.isSafeInteger);
+    const page = typeof response === "string" ? JSON.parse(response) : response.structuredContent;
+    return page.messages.map(({ id }) => id).filter(Number.isSafeInteger);
   } catch {
     return [];
   }

@@ -1,0 +1,112 @@
+{
+  "description": "Reports this Codex session to the bus, tells it about waiting messages and wakes it when one arrives.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" start codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" start codex",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" watch codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" watch codex",
+            "async": true,
+            "timeout": 86400
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" phase codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" phase codex",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" watch codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" watch codex",
+            "async": true,
+            "timeout": 86400
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" phase codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" phase codex",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" watch codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" watch codex",
+            "async": true,
+            "timeout": 86400
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" phase codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" phase codex",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" end codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" end codex",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*__bus_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" guard codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" guard codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__.*__bus_(read|wait)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" seen codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}/scripts/bus-hook.mjs\" seen codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

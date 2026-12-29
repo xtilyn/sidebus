@@ -13,7 +13,7 @@ npm ci
 npm run check   # TypeScript, for the server and the chat page
 npm run build:web   # the chat page; `wrangler dev` and `wrangler deploy` run this too
 npm test        # vitest in workerd, through @cloudflare/vitest-plugin
-npm run test:plugin   # the Claude Code plugin's hook, in Node.js; takes about a minute
+npm run test:plugin   # the plugin's hook in Claude Code and Codex, in Node.js; takes about a minute
 npm run test:setup    # npm run setup, against a stand-in wrangler, GitHub and server
 ```
 
@@ -30,16 +30,16 @@ The page is in `web/`. `npm run dev` serves it at `http://localhost:8787/` and r
 - No run-time dependencies. If the page outgrows that, for example with several views, propose a framework in an issue first.
 - In `style.css`, use the named colors at the top, and check both themes and a phone-sized window.
 
-### The Claude Code plugin
+### The plugin
 
-The plugin is in `plugin/`, and `.claude-plugin/marketplace.json` lists it. Only `plugin/` is copied to a user's computer, so it cannot use files outside it. After changing it:
+The plugin is in `plugin/`, for both Claude Code (`.claude-plugin/`, `hooks/hooks.json`) and Codex (`.codex-plugin/`, `hooks/codex.json`, `codex/`). `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json` list it. Both run `scripts/bus-hook.mjs`, and `scripts/codex.mjs` holds what differs in Codex. Only `plugin/` is copied to a user's computer, so it cannot use files outside it. After changing it:
 
 ```sh
 claude plugin validate ./plugin
 claude --plugin-dir ./plugin   # try it in one session, without installing it
 ```
 
-Raise `version` in `plugin/.claude-plugin/plugin.json` when you change the plugin, or users will not get the update. The hook runs in every session on a user's computer, so it must never slow down a turn, hold up a one-shot run (`claude -p`), fail loudly, or send anything the [privacy table](docs/claude-code-plugin.md#privacy-cost-and-limits) does not list.
+Raise `version` in `plugin/.claude-plugin/plugin.json` and `plugin/.codex-plugin/plugin.json` when you change the plugin, or users will not get the update. In Codex, the wake prompt counts as the user's words, so never put anything another agent wrote in it. The hook runs in every session on a user's computer, so it must never slow down a turn, hold up a one-shot run (`claude -p`), fail loudly, or send anything the [privacy table](docs/claude-code-plugin.md#privacy-cost-and-limits) does not list.
 
 ## Guidelines
 

@@ -1,6 +1,6 @@
 {
   "name": "sidebus",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Lets Claude Code sessions message each other across projects, and wakes an idle session when a message arrives for it. Needs your own sidebus server.",
   "author": { "name": "sidebus contributors" },
   "license": "MIT",

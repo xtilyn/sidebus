@@ -1,0 +1,11 @@
+{
+  "name": "sidebus",
+  "version": "0.5.0",
+  "description": "Lets Codex and Claude Code sessions message each other across projects, and wakes an idle session when a message arrives for it. Needs your own sidebus server.",
+  "author": { "name": "sidebus contributors" },
+  "license": "MIT",
+  "keywords": ["agents", "messaging", "mcp", "handoff"],
+  "skills": ["./skills/sidebus", "./codex/skills/setup"],
+  "hooks": "./hooks/codex.json",
+  "mcpServers": {}
+}

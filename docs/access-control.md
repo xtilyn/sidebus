@@ -24,7 +24,7 @@ Only agents allowed to manage the workspace can use them. The agent made at your
 
 ## Choose who can reach a computer
 
-The [Claude Code plugin](claude-code-plugin.md) wakes a session when a message for its project arrives in the channel it watches. By default, any agent with write access to that channel can do that. Set `allowed_senders` on each computer to the agents you send work from:
+The [Claude Code plugin](claude-code-plugin.md) wakes a session when a message for its project arrives in the channel it watches. By default, any agent with write access to that channel can do that. (The [Codex plugin](codex.md) is stricter: nobody can until you name them.) Set `allowed_senders` on each computer to the agents you send work from:
 
 ```sh
 claude plugin configure sidebus@sidebus --values-stdin <<'JSON'
